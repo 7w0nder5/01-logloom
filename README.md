@@ -23,7 +23,7 @@ Each event must begin with one of these timestamp forms:
 
 The first two forms include a zone. For space-separated timestamps, set the default UTC offset once. Override it on individual sources when machines use different local clocks. A zone in the timestamp always takes precedence. Fractional seconds, when present, use exactly three digits.
 
-Lines without a timestamp continue the preceding event. Text before the first timestamp is retained as an `UNKNOWN`, unparsed event instead of being discarded. Log levels are detected from `TRACE`, `DEBUG`, `INFO`, `WARN`, `WARNING`, `ERROR`, and `FATAL`; `WARNING` is normalized to `WARN`.
+Lines without a timestamp continue the preceding event. Text before the first timestamp is retained as an `UNKNOWN`, unparsed event instead of being discarded. Log levels are detected on the timestamp line from `TRACE`, `DEBUG`, `INFO`, `WARN`, `WARNING`, `ERROR`, and `FATAL`; `WARNING` is normalized to `WARN`. Words in stack traces and continuation lines do not change the event level.
 
 The screen shows up to 100 events per page. Markdown and JSON downloads include every match across all pages. Editing a source clears the previous results until you parse again.
 

@@ -112,7 +112,7 @@
           timestamp: current.timestamp,
           epochMs: current.epochMs,
           source: sourceName,
-          level: current.timestamp === null ? 'UNKNOWN' : eventLevel(message),
+          level: current.timestamp === null ? 'UNKNOWN' : eventLevel(current.firstMessage),
           message,
           raw,
           sequence: sequence++

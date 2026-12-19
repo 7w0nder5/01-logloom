@@ -109,6 +109,20 @@ test('an unparsed preamble mentioning ERROR is not a timed error', () => {
   assert.equal(preamble.level, 'UNKNOWN');
 });
 
+test('continuation text does not override the level on the timestamp line', () => {
+  const events = parseSources([{
+    name: 'api',
+    text: [
+      '2026-10-15T08:00:00Z INFO request finished',
+      'upstream payload contained the word ERROR',
+      '2026-10-15T08:00:01Z request without a level',
+      'diagnostic: FATAL is a configured label'
+    ].join('\n')
+  }]);
+
+  assert.deepEqual(events.map((event) => event.level), ['INFO', 'UNKNOWN']);
+});
+
 test('imports UTF-8 files in selection order and strips only the BOM', async () => {
   const files = [new File(['\uFEFF第一行\n第二行'], 'worker.log'), new File(['API'], 'api.log')];
   assert.deepEqual(await readLogFiles(files), [
