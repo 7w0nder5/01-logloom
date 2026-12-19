@@ -23,6 +23,7 @@
   var pageSize = 100;
   var page = 0;
   var events = [];
+  var searchCache = new WeakMap();
   var visibleEvents = [];
   var nextSourceNumber = 1;
   var importButton = document.getElementById("import-logs");
@@ -195,7 +196,7 @@
         sources: sourceFilter.value ? [sourceFilter.value] : [],
         levels: levelFilter.value ? [levelFilter.value] : [],
         query: queryFilter.value
-      });
+      }, searchCache);
       clearError();
       page = 0;
       renderResults();

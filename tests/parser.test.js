@@ -152,8 +152,11 @@ test('rejects duplicate pasted source names after trimming', () => {
 
 test('keyword search covers original and UTC timestamps, names and continuation lines', () => {
   const events = parseSources([{ name: 'Worker', text: '2026-10-15 16:00:00 INFO Req-3\nStack trace' }], '+08:00');
+  const cache = new WeakMap();
   for (const query of ['worker', '16:00', '08:00', 'req-3\nstack', 'WORKER\n2026-10']) {
-    assert.deepEqual(filterEvents(events, { query }), events);
+    assert.deepEqual(filterEvents(events, { query }, cache), events);
   }
-  assert.deepEqual(filterEvents(events, { query: 'missing' }), []);
+  const next = parseSources([{ name: 'Worker', text: 'new log' }]);
+  assert.deepEqual(filterEvents(next, { query: 'stack' }, cache), []);
+  assert.deepEqual(filterEvents(events, { query: 'missing' }, cache), []);
 });

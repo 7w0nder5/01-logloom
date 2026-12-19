@@ -172,24 +172,30 @@
     });
   }
 
-  function filterEvents(events, filters = {}) {
+  function filterEvents(events, filters = {}, searchCache) {
     const sources = filters.sources || [];
     const levels = filters.levels || [];
     const query = (filters.query || '').trim().toLowerCase();
 
-    const multiline = query.includes('\n');
-    return events.filter((event) => {
+    // A new parse replaces the whole event array. Index only searched rows of that snapshot.
+    let index;
+    if (query && searchCache) {
+      index = searchCache.get(events);
+      if (!index) {
+        index = [];
+        searchCache.set(events, index);
+      }
+    }
+    return events.filter((event, row) => {
       if (sources.length && !sources.includes(event.source)) return false;
       if (levels.length && !levels.includes(event.level)) return false;
       if (!query) return true;
-      if (multiline) {
-        return [event.source, event.timestamp || '', event.message, event.raw]
-          .join('\n').toLowerCase().includes(query);
+      let text = index?.[row];
+      if (text === undefined) {
+        text = [event.source, event.timestamp || '', event.message, event.raw].join('\n').toLowerCase();
+        if (index) index[row] = text;
       }
-      return event.raw.toLowerCase().includes(query) ||
-        event.source.toLowerCase().includes(query) ||
-        (event.timestamp || '').toLowerCase().includes(query) ||
-        event.message.toLowerCase().includes(query);
+      return text.includes(query);
     });
   }
 
