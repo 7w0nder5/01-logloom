@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { MAX_SOURCE_BYTES, LEVELS, parseSources, filterEvents } = require('../src/parser.js');
+const { MAX_SOURCE_BYTES, LEVELS, readLogFiles, parseSources, filterEvents } = require('../src/parser.js');
 
 test('exports the frozen public constants', () => {
   assert.equal(MAX_SOURCE_BYTES, 5 * 1024 * 1024);
@@ -85,4 +85,47 @@ test('filters without mutating order and returns a new array', () => {
   assert.equal(filtered.length, 1);
   assert.equal(filtered[0], events[1]);
   assert.deepEqual(filterEvents(events), events);
+});
+
+test('combines local clocks across midnight without overriding explicit zones', () => {
+  const events = parseSources([
+    { name: 'west', utcOffset: '-05:00', text: '2026-10-14 19:30:00 INFO start' },
+    { name: 'east', text: '2026-10-15 08:30:01 WARN late' },
+    { name: 'utc', utcOffset: '+02:00', text: '2026-10-15T00:29:59Z INFO first' }
+  ], '+08:00');
+  assert.deepEqual(events.map(event => event.source), ['utc', 'west', 'east']);
+  assert.equal(events[1].timestamp, '2026-10-15T00:30:00.000Z');
+});
+
+test('a source offset works without a default and invalid offsets are rejected', () => {
+  const log = { name: 'x', text: '2026-10-15 01:00:00 INFO' };
+  assert.equal(parseSources([{ ...log, utcOffset: '+05:30' }])[0].timestamp,
+    '2026-10-14T19:30:00.000Z');
+  assert.throws(() => parseSources([{ ...log, utcOffset: '-14:01' }], '+00:00'), RangeError);
+});
+
+test('an unparsed preamble mentioning ERROR is not a timed error', () => {
+  const [preamble] = parseSources([{ name: 'x', text: 'ERROR totals by host' }]);
+  assert.equal(preamble.level, 'UNKNOWN');
+});
+
+test('imports UTF-8 files in selection order and strips only the BOM', async () => {
+  const files = [new File(['\uFEFF第一行\n第二行'], 'worker.log'), new File(['API'], 'api.log')];
+  assert.deepEqual(await readLogFiles(files), [
+    { name: 'worker.log', text: '第一行\n第二行' }, { name: 'api.log', text: 'API' }
+  ]);
+});
+
+test('validates the batch before reading and rejects duplicate sources', async () => {
+  const file = { name: 'api.log', size: 1, arrayBuffer: () => assert.fail('read too early') };
+  await assert.rejects(readLogFiles([file, file]), /重名/);
+  await assert.rejects(readLogFiles([file], ['api.log']), /重名/);
+  await assert.rejects(readLogFiles([file, { name: 'big', size: MAX_SOURCE_BYTES + 1 }]), /5 MiB/);
+  await assert.rejects(readLogFiles([file, new File([], 'empty')]), /空文件/);
+});
+
+test('invalid UTF-8 in a later file rejects the entire batch', async () => {
+  await assert.rejects(readLogFiles([
+    new File(['first'], 'one.log'), new File([Uint8Array.of(255)], 'two.log')
+  ]), /two.log.*UTF-8/);
 });

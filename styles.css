@@ -170,6 +170,16 @@ button { cursor: pointer; }
 
 .button--primary:hover { background: #ceef57; border-color: #9fbe38; }
 
+.file-import {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0 24px;
+  color: var(--muted);
+  font-size: .9rem;
+}
+
 .source-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -370,3 +380,13 @@ footer span:first-child { color: var(--ink); font-weight: 800; }
   html { scroll-behavior: auto; }
   .button { transition: none; }
 }
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.pagination button:disabled { cursor: default; opacity: .5; }

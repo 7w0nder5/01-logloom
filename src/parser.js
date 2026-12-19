@@ -53,9 +53,36 @@
     return level === 'WARNING' ? 'WARN' : level;
   }
 
+  async function readLogFiles(files, existingNames = []) {
+    const selected = Array.from(files);
+    const names = new Set(existingNames);
+    for (const file of selected) {
+      if (!file.size) throw new Error(`“${file.name}”是空文件。`);
+      if (file.size > MAX_SOURCE_BYTES) throw new Error(`“${file.name}”超过 5 MiB。`);
+      if (names.has(file.name.trim())) {
+        throw new Error(`来源“${file.name}”重名，请先修改来源名称或文件名。`);
+      }
+      names.add(file.name.trim());
+    }
+
+    const sources = [];
+    for (const file of selected) {
+      const bytes = await file.arrayBuffer();
+      let text;
+      try {
+        text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      } catch {
+        throw new Error(`“${file.name}”无法按 UTF-8 读取，请先转换编码。`);
+      }
+      if (!text) throw new Error(`“${file.name}”没有日志内容。`);
+      sources.push({ name: file.name, text });
+    }
+    return sources;
+  }
+
   function parseSources(sources, utcOffset = '') {
     if (!Array.isArray(sources)) throw new TypeError('sources must be an array.');
-    const localOffset = utcOffset === '' ? null : parseOffset(utcOffset);
+    const defaultOffset = utcOffset === '' ? null : parseOffset(utcOffset);
     const events = [];
     let sequence = 0;
 
@@ -71,6 +98,9 @@
       }
       if (source.text === '') continue;
 
+      const localOffset = source.utcOffset === undefined || source.utcOffset === ''
+        ? defaultOffset
+        : parseOffset(source.utcOffset);
       let current = null;
       const finish = () => {
         if (!current) return;
@@ -82,7 +112,7 @@
           timestamp: current.timestamp,
           epochMs: current.epochMs,
           source: sourceName,
-          level: eventLevel(message),
+          level: current.timestamp === null ? 'UNKNOWN' : eventLevel(message),
           message,
           raw,
           sequence: sequence++
@@ -156,7 +186,7 @@
   }
 
   const api = root.LogLoom || {};
-  Object.assign(api, { MAX_SOURCE_BYTES, LEVELS, parseSources, filterEvents });
+  Object.assign(api, { MAX_SOURCE_BYTES, LEVELS, readLogFiles, parseSources, filterEvents });
   root.LogLoom = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

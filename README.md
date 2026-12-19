@@ -1,20 +1,14 @@
-# Project 01 · LogLoom
+# LogLoom · Merge server logs in your browser
 
-> Independent GitHub Project 01
+**遇到一次请求超时，怎么查清前后发生了什么？** 在本地打开 [index.html](index.html)，导入或粘贴 API 和后台任务的日志，按请求 ID 筛选。日志留在当前浏览器中。
 
-LogLoom turns logs from several systems into one readable incident timeline. It runs entirely in the browser, needs no server or build step, and sends nothing over the network.
+## Follow a request across two services
 
-## Why it exists
+1. Open `index.html` locally. Click **从本机导入日志** and select [api.log](examples/api.log) and [worker.log](examples/worker.log) together. You can also paste text into individual source cards.
+2. Enter `+08:00` on the worker card. The API already uses UTC. If any file is empty, exceeds 5 MiB, duplicates a source name or contains invalid UTF-8, the entire import is rejected and the current sources stay intact.
+3. Click **解析并合并** and search for `req-1042`. You should see six events. The worker received the job at 08:41:02.890 UTC, 115 ms before the API reported a timeout. The error keeps both lines of its stack trace.
 
-During an incident, API, worker, proxy, and database logs often arrive as separate snippets. Their events are interleaved, stack traces span several lines, and timestamps without a zone are ambiguous. LogLoom gives those snippets a shared clock, keeps multiline events together, and exports the filtered result for a report or handoff.
-
-## Use it
-
-1. Download this repository and open `index.html` in a modern browser.
-2. Name each source, paste its log text, and enter the UTC offset used by timestamps without a zone (for example, `+08:00`).
-3. Select **解析并合并**, filter the merged events, then export Markdown or JSON.
-
-No installation and no network connection are required.
+No installation, server or network connection is required.
 
 ## Supported input
 
@@ -27,11 +21,11 @@ Each event must begin with one of these timestamp forms:
 2026-10-15 16:41:03.005
 ```
 
-The first two forms include a zone. The space-separated forms do not, so LogLoom requires the UTC offset field before parsing them. Fractional seconds, when present, use exactly three digits.
+The first two forms include a zone. For space-separated timestamps, set the default UTC offset once. Override it on individual sources when machines use different local clocks. A zone in the timestamp always takes precedence. Fractional seconds, when present, use exactly three digits.
 
 Lines without a timestamp continue the preceding event. Text before the first timestamp is retained as an `UNKNOWN`, unparsed event instead of being discarded. Log levels are detected from `TRACE`, `DEBUG`, `INFO`, `WARN`, `WARNING`, `ERROR`, and `FATAL`; `WARNING` is normalized to `WARN`.
 
-Try the files in [`examples`](examples): paste `api.log` and `worker.log` as two sources, use `+08:00`, and build the timeline.
+The screen shows up to 100 events per page. Markdown and JSON downloads include every match across all pages. Editing a source clears the previous results until you parse again.
 
 ## Output
 
@@ -50,7 +44,7 @@ The timeline is sorted by instant while preserving input order for equal timesta
 ## Privacy and limits
 
 - Log text stays in the current browser tab. LogLoom has no backend, analytics, cookies, or remote assets.
-- Each source is limited to 5 MiB so one accidental paste cannot freeze the page indefinitely.
+- Each source is limited to 5 MiB. Parsing and filtering still run in the browser’s main thread.
 - Exported files contain the original log text. Review them for secrets before sharing.
 - Version 0.1 recognizes the two timestamp families above. It does not infer time zones or accept custom parsing rules.
 
