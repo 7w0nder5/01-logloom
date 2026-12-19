@@ -84,6 +84,7 @@
     if (!Array.isArray(sources)) throw new TypeError('sources must be an array.');
     const defaultOffset = utcOffset === '' ? null : parseOffset(utcOffset);
     const events = [];
+    const names = new Set();
     let sequence = 0;
 
     for (const source of sources) {
@@ -93,6 +94,8 @@
       if (typeof source.text !== 'string') throw new TypeError('Source text must be a string.');
 
       const sourceName = source.name.trim();
+      if (names.has(sourceName)) throw new Error(`来源“${sourceName}”重名，请为每份日志指定不同名称。`);
+      names.add(sourceName);
       if (new TextEncoder().encode(source.text).length > MAX_SOURCE_BYTES) {
         throw new RangeError(`Source "${sourceName}" exceeds the 5 MiB limit.`);
       }
@@ -174,14 +177,19 @@
     const levels = filters.levels || [];
     const query = (filters.query || '').trim().toLowerCase();
 
+    const multiline = query.includes('\n');
     return events.filter((event) => {
       if (sources.length && !sources.includes(event.source)) return false;
       if (levels.length && !levels.includes(event.level)) return false;
       if (!query) return true;
-      return [event.source, event.timestamp || '', event.message, event.raw]
-        .join('\n')
-        .toLowerCase()
-        .includes(query);
+      if (multiline) {
+        return [event.source, event.timestamp || '', event.message, event.raw]
+          .join('\n').toLowerCase().includes(query);
+      }
+      return event.raw.toLowerCase().includes(query) ||
+        event.source.toLowerCase().includes(query) ||
+        (event.timestamp || '').toLowerCase().includes(query) ||
+        event.message.toLowerCase().includes(query);
     });
   }
 

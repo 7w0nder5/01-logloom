@@ -143,3 +143,17 @@ test('invalid UTF-8 in a later file rejects the entire batch', async () => {
     new File(['first'], 'one.log'), new File([Uint8Array.of(255)], 'two.log')
   ]), /two.log.*UTF-8/);
 });
+
+test('rejects duplicate pasted source names after trimming', () => {
+  assert.throws(() => parseSources([
+    { name: 'api', text: 'first' }, { name: ' api ', text: 'second' }
+  ]), /api.*重名/);
+});
+
+test('keyword search covers original and UTC timestamps, names and continuation lines', () => {
+  const events = parseSources([{ name: 'Worker', text: '2026-10-15 16:00:00 INFO Req-3\nStack trace' }], '+08:00');
+  for (const query of ['worker', '16:00', '08:00', 'req-3\nstack', 'WORKER\n2026-10']) {
+    assert.deepEqual(filterEvents(events, { query }), events);
+  }
+  assert.deepEqual(filterEvents(events, { query: 'missing' }), []);
+});
