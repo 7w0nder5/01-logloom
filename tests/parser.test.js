@@ -74,6 +74,15 @@ test('rejects invalid inputs, offsets, calendar dates, and oversized sources', (
   assert.equal(parseSources([{ name: 'limit', text: 'a'.repeat(MAX_SOURCE_BYTES) }])[0].raw.length, MAX_SOURCE_BYTES);
 });
 
+test('checks the UTF-8 limit without allocating a second encoded log', (t) => {
+  t.mock.method(TextEncoder.prototype, 'encode', () => assert.fail('size checks must not encode the whole source'));
+  assert.equal(parseSources([{ name: 'unicode', text: 'é😀\ud800' }])[0].raw, 'é😀\ud800');
+  assert.throws(
+    () => parseSources([{ name: 'large', text: '😀'.repeat((MAX_SOURCE_BYTES / 4) + 1) }]),
+    /exceeds the 5 MiB limit/,
+  );
+});
+
 test('filters without mutating order and returns a new array', () => {
   const events = parseSources([
     { name: 'api', text: '2026-10-15T08:00:00Z INFO Alpha' },

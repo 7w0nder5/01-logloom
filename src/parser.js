@@ -53,6 +53,31 @@
     return level === 'WARNING' ? 'WARN' : level;
   }
 
+  function exceedsUtf8Limit(value, maximum) {
+    let bytes = 0;
+    for (let index = 0; index < value.length; index += 1) {
+      const code = value.charCodeAt(index);
+      if (code <= 0x7f) {
+        bytes += 1;
+      } else if (code <= 0x7ff) {
+        bytes += 2;
+      } else if (code >= 0xd800 && code <= 0xdbff && index + 1 < value.length) {
+        const next = value.charCodeAt(index + 1);
+        if (next >= 0xdc00 && next <= 0xdfff) {
+          bytes += 4;
+          index += 1;
+        } else {
+          bytes += 3;
+        }
+      } else {
+        // TextEncoder replaces lone surrogates with U+FFFD, which is three bytes.
+        bytes += 3;
+      }
+      if (bytes > maximum) return true;
+    }
+    return false;
+  }
+
   async function readLogFiles(files, existingNames = []) {
     const selected = Array.from(files);
     const names = new Set(existingNames);
@@ -96,7 +121,7 @@
       const sourceName = source.name.trim();
       if (names.has(sourceName)) throw new Error(`来源“${sourceName}”重名，请为每份日志指定不同名称。`);
       names.add(sourceName);
-      if (new TextEncoder().encode(source.text).length > MAX_SOURCE_BYTES) {
+      if (exceedsUtf8Limit(source.text, MAX_SOURCE_BYTES)) {
         throw new RangeError(`Source "${sourceName}" exceeds the 5 MiB limit.`);
       }
       if (source.text === '') continue;
