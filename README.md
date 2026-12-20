@@ -43,6 +43,8 @@ The timeline is sorted by instant while preserving input order for equal timesta
 }
 ```
 
+JSON keeps the original strings. Markdown renders control characters such as terminal escape sequences as visible `\uNNNN` text so a copied log cannot alter the report structure or a terminal display.
+
 ## Privacy and limits
 
 - Log text stays in the current browser tab. LogLoom has no backend, analytics, cookies, or remote assets.

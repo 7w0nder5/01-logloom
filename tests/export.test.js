@@ -58,3 +58,22 @@ test('Markdown reports an empty filtered result', () => {
     '# LogLoom timeline\n\nNo events match the current filters.\n'
   );
 });
+
+test('Markdown keeps untrusted control characters from changing its structure', () => {
+  const event = {
+    timestamp: null,
+    source: 'api\n# forged',
+    level: 'UNKNOWN',
+    message: 'first\u001b[2J\rsecond\tcolumn',
+    raw: 'unused'
+  };
+
+  const output = exportApi.toMarkdown([event]);
+  assert.equal(
+    output,
+    '# LogLoom timeline\n\n' +
+      '## Unparsed — api\\\\u000a\\# forged — UNKNOWN\n\n' +
+      '    first\\u001b[2J\\u000dsecond\tcolumn\n'
+  );
+  assert.doesNotMatch(output, /\u001b|\r/);
+});

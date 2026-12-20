@@ -15,8 +15,15 @@
     return `${JSON.stringify(exportedEvents(events), null, 2)}\n`;
   }
 
+  function visibleText(value) {
+    return String(value).replace(
+      /[\u0000-\u0008\u000a-\u001f\u007f-\u009f\u2028\u2029]/g,
+      (character) => `\\u${character.codePointAt(0).toString(16).padStart(4, '0')}`
+    );
+  }
+
   function escapeHeading(value) {
-    return String(value)
+    return visibleText(value)
       .replace(/\\/g, '\\\\')
       .replace(/([*_`\[\]<>#])/g, '\\$1');
   }
@@ -30,7 +37,7 @@
       const heading = [event.timestamp ?? 'Unparsed', event.source, event.level]
         .map(escapeHeading)
         .join(' — ');
-      const body = event.message.split('\n').map((line) => `    ${line}`).join('\n');
+      const body = event.message.split('\n').map((line) => `    ${visibleText(line)}`).join('\n');
       return `## ${heading}\n\n${body}`;
     });
     return `# LogLoom timeline\n\n${sections.join('\n\n')}\n`;
