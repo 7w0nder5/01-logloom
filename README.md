@@ -1,6 +1,8 @@
 # LogLoom · Merge server logs in your browser
 
-**遇到一次请求超时，怎么查清前后发生了什么？** 在本地打开 [index.html](index.html)，导入或粘贴 API 和后台任务的日志，按请求 ID 筛选。日志留在当前浏览器中。
+An API reports a timeout. Did the worker receive the job? Open [index.html](index.html) from a downloaded copy, align the two logs and filter by request ID. All processing stays in your browser.
+
+[简体中文](README.zh-CN.md)
 
 ## Follow a request across two services
 
@@ -9,6 +11,12 @@
 3. Click **解析并合并** and search for `req-1042`. You should see six events. The worker received the job at 08:41:02.890 UTC, 115 ms before the API reported a timeout. The error keeps both lines of its stack trace.
 
 No installation, server or network connection is required.
+
+## Align two clocks
+
+Clear the worker offset and set the default to UTC. The same job now appears eight hours late. Restore `+08:00` on the worker and compare again. Timestamps with an explicit zone keep their original instant.
+
+[API log](examples/api.log) · [Worker log](examples/worker.log) · [Parser](src/parser.js) · [Parser tests](tests/parser.test.js)
 
 ## Supported input
 
@@ -69,3 +77,8 @@ Keep changes focused on reliable local timeline building. Include a test for par
 ## License
 
 [MIT](LICENSE)
+
+
+---
+
+[Project index](https://github.com/7w0nder5)　·　[CI runs](https://github.com/7w0nder5/01-logloom/actions)
