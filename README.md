@@ -29,7 +29,7 @@ Each event must begin with one of these timestamp forms:
 2026-10-15 16:41:03.005
 ```
 
-The first two forms include a zone. For space-separated timestamps, set the default UTC offset once. Override it on individual sources when machines use different local clocks. A zone in the timestamp always takes precedence. Fractional seconds, when present, use exactly three digits.
+The first two forms include a zone. For space-separated timestamps, set the default UTC offset once. Override it on individual sources when machines use different local clocks. A zone in the timestamp always takes precedence. Fractional seconds may contain one to nine digits. LogLoom pads shorter fractions and truncates precision beyond milliseconds without rounding.
 
 Lines without a timestamp continue the preceding event. Text before the first timestamp is retained as an `UNKNOWN`, unparsed event instead of being discarded. Log levels are detected on the timestamp line from `TRACE`, `DEBUG`, `INFO`, `WARN`, `WARNING`, `ERROR`, and `FATAL`; `WARNING` is normalized to `WARN`. Words in stack traces and continuation lines do not change the event level.
 

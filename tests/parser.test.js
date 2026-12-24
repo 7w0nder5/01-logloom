@@ -33,6 +33,30 @@ test('keeps a whole timestamp-free source as one unparsed event', () => {
   assert.equal(event.message, event.raw);
 });
 
+test('normalizes one to nine fractional-second digits to milliseconds', () => {
+  const events = parseSources([
+    {
+      name: 'fractions',
+      text: [
+        '2026-10-15T08:00:00.1Z INFO tenths',
+        '2026-10-15T08:00:00.123456789Z INFO nanoseconds',
+        '2026-10-15 16:00:00.12 INFO hundredths'
+      ].join('\n')
+    }
+  ], '+08:00');
+
+  assert.deepEqual(events.map(event => event.timestamp), [
+    '2026-10-15T08:00:00.100Z',
+    '2026-10-15T08:00:00.120Z',
+    '2026-10-15T08:00:00.123Z'
+  ]);
+  assert.deepEqual(events.map(event => event.message), [
+    'INFO tenths',
+    'INFO hundredths',
+    'INFO nanoseconds'
+  ]);
+});
+
 test('recognizes every level token and preserves Unicode in a long line', () => {
   const longMessage = `未知 ${'界'.repeat(20_000)}`;
   const text = [

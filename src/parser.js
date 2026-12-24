@@ -3,8 +3,8 @@
 
   const MAX_SOURCE_BYTES = 5 * 1024 * 1024;
   const LEVELS = Object.freeze(['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR', 'FATAL', 'UNKNOWN']);
-  const ISO_TIMESTAMP = /^(\s*)((\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{3}))?(Z|[+-]\d{2}:\d{2}))(?=\s|$)/;
-  const LOCAL_TIMESTAMP = /^(\s*)((\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(?:\.(\d{3}))?)(?=\s|$)/;
+  const ISO_TIMESTAMP = /^(\s*)((\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2}))(?=\s|$)/;
+  const LOCAL_TIMESTAMP = /^(\s*)((\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?)(?=\s|$)/;
   const LEVEL_PATTERN = /\b(TRACE|DEBUG|INFO|WARN(?:ING)?|ERROR|FATAL)\b/i;
   const OFFSET_ERROR = 'UTC offset must use ±HH:mm and stay between -14:00 and +14:00.';
 
@@ -33,7 +33,8 @@
     const hour = Number(match[6]);
     const minute = Number(match[7]);
     const second = Number(match[8]);
-    const millisecond = Number(match[9] || 0);
+    const fraction = match[9] || '';
+    const millisecond = Number(fraction.slice(0, 3).padEnd(3, '0') || 0);
 
     if (
       month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month) ||
