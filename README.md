@@ -12,6 +12,8 @@ An API reports a timeout. Did the worker receive the job? Open [index.html](inde
 
 No installation, server or network connection is required.
 
+To reproduce the incident conclusion without a browser, run `npm run demo`. The checked-in script asserts the six matching events and prints one compact evidence record, including the measured 115 ms lead. The test suite executes the same demo so the README result cannot drift silently.
+
 ## Align two clocks
 
 Clear the worker offset and set the default to UTC. The same job now appears eight hours late. Restore `+08:00` on the worker and compare again. Timestamps with an explicit zone keep their original instant.
