@@ -184,7 +184,9 @@
     resultBody.replaceChildren(rows);
 
     var hasResults = visibleEvents.length > 0;
-    resultCount.textContent = "匹配 " + visibleEvents.length + " / " + events.length + " 条";
+    var span = LogLoom.timelineSpan(visibleEvents);
+    resultCount.textContent = "匹配 " + visibleEvents.length + " / " + events.length + " 条" +
+      (span ? " · 首尾时间差 " + span : "");
     tableWrap.hidden = !hasResults;
     noMatch.hidden = hasResults;
     exportActions.hidden = !hasResults;

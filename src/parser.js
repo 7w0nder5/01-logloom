@@ -130,16 +130,20 @@
       const localOffset = source.utcOffset === undefined || source.utcOffset === ''
         ? defaultOffset
         : parseOffset(source.utcOffset);
+      // Delimit events by offsets. A million continuation lines still need only
+      // one raw slice and one message slice, without a line array or a spread.
+      const text = source.text.includes('\r') ? source.text.replace(/\r\n?/g, '\n') : source.text;
       let current = null;
-      const finish = () => {
+      const finish = (end) => {
         if (!current) return;
-        const raw = current.lines.join('\n');
+        const raw = text.slice(current.start, end);
         const message = current.timestamp === null
           ? raw
-          : [current.firstMessage, ...current.lines.slice(1)].join('\n');
+          : current.firstMessage + text.slice(current.firstEnd, end);
         events.push({
           timestamp: current.timestamp,
           epochMs: current.epochMs,
+          subMsNs: current.subMsNs,
           source: sourceName,
           level: current.timestamp === null ? 'UNKNOWN' : eventLevel(current.firstMessage),
           message,
@@ -148,18 +152,24 @@
         });
       };
 
-      for (const line of source.text.split(/\r\n|\n|\r/)) {
-        const iso = ISO_TIMESTAMP.exec(line);
-        const local = iso ? null : LOCAL_TIMESTAMP.exec(line);
+      let next = 0;
+      while (next < text.length) {
+        const start = next;
+        const newline = text.indexOf('\n', start);
+        const firstEnd = newline < 0 ? text.length : newline;
+        next = firstEnd + 1;
+        const line = text.slice(start, firstEnd);
+        // Even the shortest supported timestamp needs 19 characters.
+        const iso = line.length >= 20 ? ISO_TIMESTAMP.exec(line) : null;
+        const local = !iso && line.length >= 19 ? LOCAL_TIMESTAMP.exec(line) : null;
         const match = iso || local;
 
         if (!match) {
-          if (!current) current = { timestamp: null, epochMs: null, lines: [], firstMessage: '' };
-          current.lines.push(line);
+          if (!current) current = { timestamp: null, epochMs: null, subMsNs: 0, start };
           continue;
         }
 
-        finish();
+        finish(start - 1);
         let offsetMinutes;
         if (iso) {
           const zone = match[10];
@@ -181,21 +191,36 @@
 
         const epochMs = timestampEpoch(match, offsetMinutes);
         if (epochMs === null) throw new RangeError(`Invalid timestamp: ${match[2]}`);
+        const utc = new Date(epochMs).toISOString();
+        const tail = (match[9] || '').slice(3);
         current = {
-          timestamp: new Date(epochMs).toISOString(),
+          timestamp: tail ? utc.slice(0, -1) + tail + 'Z' : utc,
           epochMs,
-          lines: [line],
+          subMsNs: tail ? Number(tail.padEnd(6, '0')) : 0,
+          start,
+          firstEnd,
           firstMessage: line.slice(match[0].length).trim()
         };
       }
-      finish();
+      finish(text.length);
     }
 
     return events.sort((left, right) => {
       if (left.epochMs === null) return right.epochMs === null ? left.sequence - right.sequence : 1;
       if (right.epochMs === null) return -1;
-      return left.epochMs - right.epochMs || left.sequence - right.sequence;
+      return left.epochMs - right.epochMs || left.subMsNs - right.subMsNs || left.sequence - right.sequence;
     });
+  }
+
+  function timelineSpan(events) {
+    // Unparsed events are sorted last. Only convert the two endpoints to BigInt.
+    let last = events.length - 1;
+    while (last >= 0 && events[last].epochMs === null) last -= 1;
+    if (last < 1) return '';
+    const elapsed = (BigInt(events[last].epochMs) - BigInt(events[0].epochMs)) * 1000000n
+      + BigInt(events[last].subMsNs - events[0].subMsNs);
+    const fraction = String(elapsed % 1000000n).padStart(6, '0').replace(/0+$/, '');
+    return String(elapsed / 1000000n) + (fraction ? '.' + fraction : '') + ' ms';
   }
 
   function filterEvents(events, filters = {}, searchCache) {
@@ -226,7 +251,7 @@
   }
 
   const api = root.LogLoom || {};
-  Object.assign(api, { MAX_SOURCE_BYTES, LEVELS, readLogFiles, parseSources, filterEvents });
+  Object.assign(api, { MAX_SOURCE_BYTES, LEVELS, readLogFiles, parseSources, filterEvents, timelineSpan });
   root.LogLoom = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

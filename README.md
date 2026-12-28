@@ -31,7 +31,9 @@ Each event must begin with one of these timestamp forms:
 2026-10-15 16:41:03.005
 ```
 
-The first two forms include a zone. For space-separated timestamps, set the default UTC offset once. Override it on individual sources when machines use different local clocks. A zone in the timestamp always takes precedence. Fractional seconds may contain one to nine digits. LogLoom pads shorter fractions and truncates precision beyond milliseconds without rounding.
+The first two forms include a zone. For space-separated timestamps, set the default UTC offset once. Override it on individual sources when machines use different local clocks. A zone in the timestamp always takes precedence. Fractional seconds may contain one to nine digits. UTC display and both export formats pad to at least three digits and keep all additional digits.
+
+The result count includes the time from the first to the last matching timestamp across all pages. Two records at `.123000001` and `.123000008` are seven nanoseconds apart, even if the later one was imported first. Clock skew still affects this comparison. A single timestamp or an undated preamble cannot establish an interval.
 
 Lines without a timestamp continue the preceding event. Text before the first timestamp is retained as an `UNKNOWN`, unparsed event instead of being discarded. Log levels are detected on the timestamp line from `TRACE`, `DEBUG`, `INFO`, `WARN`, `WARNING`, `ERROR`, and `FATAL`; `WARNING` is normalized to `WARN`. Words in stack traces and continuation lines do not change the event level.
 
@@ -59,6 +61,7 @@ JSON keeps the original strings. Markdown renders control characters such as ter
 
 - Log text stays in the current browser tab. LogLoom has no backend, analytics, cookies, or remote assets.
 - Each source is limited to 5 MiB. Parsing and filtering still run in the browser’s main thread.
+- For logs with long continuation blocks, run `node scripts/continuations.js` to measure one million short lines as a single event. It prints the median of three warmed runs and process peak RSS.
 - Exported files contain the original log text. Review them for secrets before sharing.
 - Version 0.1 recognizes the two timestamp families above. It does not infer time zones or accept custom parsing rules.
 

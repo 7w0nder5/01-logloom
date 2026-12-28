@@ -52,6 +52,17 @@ test('Markdown emits escaped headings and indented multiline messages', () => {
   );
 });
 
+test('both formats retain the order and UTC digits of closely spaced events', () => {
+  const events = parserApi.parseSources([{
+    name: 'source',
+    text: '2026-01-01T08:00:00.1239+08:00 INFO last\n2026-01-01T00:00:00.123800001Z INFO first'
+  }]);
+  const stamps = ['2026-01-01T00:00:00.123800001Z', '2026-01-01T00:00:00.1239Z'];
+  assert.deepEqual(JSON.parse(exportApi.toJson(events)).map(event => event.timestamp), stamps);
+  const markdown = exportApi.toMarkdown(events);
+  assert.ok(markdown.includes(stamps[0]) && markdown.indexOf(stamps[0]) < markdown.indexOf(stamps[1]));
+});
+
 test('Markdown reports an empty filtered result', () => {
   assert.equal(
     exportApi.toMarkdown([]),

@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { MAX_SOURCE_BYTES, LEVELS, readLogFiles, parseSources, filterEvents } = require('../src/parser.js');
+const { MAX_SOURCE_BYTES, LEVELS, readLogFiles, parseSources, filterEvents, timelineSpan } = require('../src/parser.js');
 
 test('exports the frozen public constants', () => {
   assert.equal(MAX_SOURCE_BYTES, 5 * 1024 * 1024);
@@ -33,7 +33,7 @@ test('keeps a whole timestamp-free source as one unparsed event', () => {
   assert.equal(event.message, event.raw);
 });
 
-test('normalizes one to nine fractional-second digits to milliseconds', () => {
+test('pads short fractional seconds and preserves sub-millisecond precision', () => {
   const events = parseSources([
     {
       name: 'fractions',
@@ -48,13 +48,45 @@ test('normalizes one to nine fractional-second digits to milliseconds', () => {
   assert.deepEqual(events.map(event => event.timestamp), [
     '2026-10-15T08:00:00.100Z',
     '2026-10-15T08:00:00.120Z',
-    '2026-10-15T08:00:00.123Z'
+    '2026-10-15T08:00:00.123456789Z'
   ]);
   assert.deepEqual(events.map(event => event.message), [
     'INFO tenths',
     'INFO hundredths',
     'INFO nanoseconds'
   ]);
+});
+
+test('orders sub-millisecond events across clocks and preserves true ties', () => {
+  const events = parseSources([
+    { name: 'server', text: 'preamble\n2026-10-15T00:00:00.000000008Z INFO last' },
+    { name: 'db', utcOffset: '+08:00', text: '2026-10-15 08:00:00.000000001 INFO first' },
+    { name: 'proxy', text: '2026-10-15T02:00:00.000000001+02:00 INFO tied' }
+  ]);
+  assert.deepEqual(events.map(event => event.message), ['INFO first', 'INFO tied', 'INFO last', 'preamble']);
+  assert.equal(timelineSpan(events), '0.000007 ms');
+  assert.equal(timelineSpan(filterEvents(events, { sources: ['db', 'proxy'] })), '0 ms');
+  assert.equal(timelineSpan(filterEvents(events, { sources: ['server'] })), '');
+  assert.equal(timelineSpan([]), '');
+});
+
+test('measures a one-nanosecond gap across a second before the Unix epoch', () => {
+  const events = parseSources([{
+    name: 'old', text: '1970-01-01T00:00:00Z INFO next\n1969-12-31T23:59:59.999999999Z INFO prior'
+  }]);
+  assert.equal(timelineSpan(events), '0.000001 ms');
+});
+
+test('preserves blank lines, trailing newlines and long continuations with mixed endings', () => {
+  const tail = 'a\n'.repeat(200000);
+  const text = 'header\r\n\r2026-10-15T08:00:00Z  INFO start  \r\n' + tail +
+    '\r2026-10-15T08:01:00Z INFO end\n';
+  const [first, last, preamble] = parseSources([{ name: 'multi', text }]);
+  assert.equal(first.message, 'INFO start\n' + tail);
+  assert.equal(first.raw, '2026-10-15T08:00:00Z  INFO start  \n' + tail);
+  assert.equal(last.message, 'INFO end\n');
+  assert.equal(preamble.raw, 'header\n');
+  assert.equal(timelineSpan([first, last, preamble]), '60000 ms');
 });
 
 test('recognizes every level token and preserves Unicode in a long line', () => {
